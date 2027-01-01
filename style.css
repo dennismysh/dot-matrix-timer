@@ -114,20 +114,22 @@ h1 {
     flex-wrap: wrap;
 }
 
-.time-display:first-of-type {
-    margin-bottom: 25px;
-    padding: 15px;
+#elapsedTimer {
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 25px;
+    padding: 15px 30px;
     background-color: rgba(255, 107, 53, 0.1);
     border-radius: 10px;
     border: 1px solid rgba(255, 107, 53, 0.3);
 }
 
-.time-display:first-of-type .time-unit .value {
+#elapsedTimer .time-unit .value {
     color: #ff6b35;
     text-shadow: 0 0 20px #ff6b35;
 }
 
-.time-display:first-of-type .time-unit .label {
+#elapsedTimer .time-unit .label {
     color: #ffcc99;
 }
 
@@ -304,8 +306,7 @@ main {
 }
 
 .dot.inactive {
-    background-color: #2a2a2a;
-    opacity: 0.3;
+    background-color: #3d3d3d;
 }
 
 @keyframes dotPulse {
@@ -372,8 +373,9 @@ main {
     z-index: 1000;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
     align-items: center;
+    overflow-y: auto;
 }
 
 .color-picker-header {
@@ -555,7 +557,7 @@ main {
     text-shadow: 0 0 4px var(--neon-glow);
 }
 
-.geist-pixel-active .time-display:first-of-type .time-unit .value {
+.geist-pixel-active #elapsedTimer .time-unit .value {
     text-shadow: 0 0 4px #ff6b35;
 }
 
@@ -611,6 +613,11 @@ main {
 
 /* Responsive design */
 @media (max-width: 768px) {
+    #daysMatrix .dot {
+        width: 12px;
+        height: 12px;
+    }
+
     .month-container h3 {
         font-size: 1rem;
         color: var(--neon-glow);
@@ -703,128 +710,68 @@ main {
     }
 }
 
-    h1 {
-        font-size: 2rem;
-    }
-    
-    .time-display {
-        gap: 15px;
-    }
-    
-    .time-unit .value {
-        font-size: 2rem;
-    }
-    
-    .matrix-section h2 {
-        font-size: 1.2rem;
-    }
-    
-    .dot {
-        width: 8px;
-        height: 8px;
-    }
-    
-    #daysMatrix .dot {
-        width: 12px;
-        height: 12px;
-    }
-    
-    .matrix-container {
-        padding: 15px;
-    }
-    
-    #daysMatrix .matrix {
-        grid-template-columns: repeat(23, 12px);
-        grid-template-rows: repeat(16, 12px);
+@media (max-width: 480px) {
+    /* Leave room for the color picker button beside the title */
+    h1,
+    .geist-pixel-active h1 {
+        font-size: 1.3rem;
+        letter-spacing: 2px;
     }
 
-    .months-grid {
-        grid-template-columns: repeat(3, 1fr);
+    /* Keep each timer as an even 2x2 block */
+    .time-display {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         gap: 10px;
     }
 
-    .month-container {
+    #elapsedTimer {
+        width: auto;
+        padding: 15px;
+    }
+
+    .time-unit .label,
+    .geist-pixel-active .time-unit .label {
+        font-size: 0.7rem;
+        letter-spacing: 0.5px;
+    }
+
+    /* Let the year grid shrink to fit the screen */
+    #daysMatrix {
+        display: block;
         padding: 10px;
     }
 
-    .month-container h3 {
-        font-size: 0.8rem;
-        margin-bottom: 8px;
+    #daysMatrix .matrix {
+        grid-template-rows: none;
+        width: 100%;
+        gap: 3px;
     }
 
-    .month-container .dot {
-        width: 6px;
-        height: 6px;
+    #daysMatrix .dot {
+        width: auto;
+        height: auto;
+        aspect-ratio: 1;
     }
-}
 
-@media (max-width: 480px) {
-    .time-unit .value {
-        font-size: 1.5rem;
-    }
-    
-    .dot {
-        width: 6px;
-        height: 6px;
-    }
-    
-    .matrix-container {
-        padding: 10px;
-    }
-    
     .months-grid {
-        grid-template-columns: repeat(3, 1fr);
+        max-width: 100%;
         gap: 8px;
     }
 
     .month-container {
-        padding: 8px;
+        padding: 4px;
     }
 
     .month-container h3 {
         font-size: 0.7rem;
-        margin-bottom: 6px;
     }
 
-    .month-container .dot {
-        width: 5px;
-        height: 5px;
-    }
-    
-    .color-picker-btn {
-        display: none; /* Hide on very small screens */
-    }
-    
-    .color-grid {
-        grid-template-columns: 1fr;
-        gap: 8px;
-        max-width: 250px;
-    }
-    
-    .color-swatch {
-        padding: 8px;
-    }
-    
-    .swatch-preview {
-        width: 25px;
-        height: 25px;
-    }
-    
-    .swatch-name {
-        font-size: 0.6rem;
+    .month-container .matrix-container {
+        padding: 10px;
     }
 
-    .font-grid {
-        grid-template-columns: 1fr;
-        gap: 6px;
-        max-width: 250px;
-    }
-
-    .font-preview {
-        font-size: 1rem;
-    }
-
-    .font-name {
-        font-size: 0.6rem;
+    .color-picker-header h3 {
+        font-size: 1.5rem;
     }
 }

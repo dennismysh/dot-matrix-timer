@@ -22,8 +22,9 @@ A visual countdown timer that displays the remaining time in the current year us
 4. **Bottom Timer (Green)**: Shows remaining time in current time periods
 5. **Spacebar**: Toggle minimal mode
 6. **Double-click**: Enter/exit fullscreen
-7. **R key**: Reset animations
-8. **Click dots**: Trigger individual animations
+7. **Left/Right arrows**: Switch color theme
+8. **R key**: Reset animations
+9. **Click dots**: Trigger individual animations
 
 ## Matrix Layouts
 
@@ -36,7 +37,7 @@ A visual countdown timer that displays the remaining time in the current year us
 
 - **Background**: Near-black (#0a0a0a)
 - **Active Dots**: Bright green (#00ff41) with glow effect
-- **Inactive Dots**: Dark gray (#2a2a2a) with reduced opacity
+- **Inactive Dots**: Dark gray (#3d3d3d)
 - **Text**: White (#ffffff)
 
 ## Browser Compatibility

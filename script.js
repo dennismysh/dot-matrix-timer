@@ -66,8 +66,8 @@ class DotMatrixTimer {
     // Point the whole display at a year. Runs on load and again when the year rolls over.
     setYear(year) {
         this.year = year;
-        this.yearStart = new Date(year, 0, 1);
-        this.yearEnd = new Date(year + 1, 0, 1);
+        this.yearStart = Date.UTC(year, 0, 1);
+        this.yearEnd = Date.UTC(year + 1, 0, 1);
 
         // Day 0 of the next month is the last day of this one, so leap years just work
         this.monthDays = this.monthNames.map((_, i) => new Date(year, i + 1, 0).getDate());
@@ -79,6 +79,13 @@ class DotMatrixTimer {
         });
 
         this.createMatrices();
+    }
+
+    // Local wall-clock time as if it were UTC, where every day is exactly 24 hours.
+    // Without this, daylight saving time would put the day counts an hour off.
+    wallClockMs(date) {
+        return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(),
+                        date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
     }
 
     loadSavedTheme() {
@@ -290,13 +297,14 @@ class DotMatrixTimer {
             this.setYear(now.getFullYear());
         }
 
-        const timeRemaining = this.calculateTimeRemaining(now);
+        const wallNow = this.wallClockMs(now);
+        const timeRemaining = this.calculateTimeRemaining(wallNow);
         
         // Update digital display
-        this.updateDigitalDisplay(now, timeRemaining);
+        this.updateDigitalDisplay(wallNow, timeRemaining);
         
         // Calculate elapsed time for each unit
-        const daysPassed = Math.floor((now - this.yearStart) / (1000 * 60 * 60 * 24));
+        const daysPassed = Math.floor((wallNow - this.yearStart) / (1000 * 60 * 60 * 24));
         const hoursPassed = now.getHours();
         const minutesPassed = now.getMinutes();
         const secondsPassed = now.getSeconds();
@@ -312,8 +320,8 @@ class DotMatrixTimer {
         this.updateMatrix('secondsMatrix', secondsPassed, 60);
     }
 
-    calculateTimeRemaining(now) {
-        const diff = this.yearEnd - now;
+    calculateTimeRemaining(wallNow) {
+        const diff = this.yearEnd - wallNow;
         
         if (diff <= 0) {
             return { days: 0, hours: 0, minutes: 0, seconds: 0 };
@@ -327,9 +335,9 @@ class DotMatrixTimer {
         return { days, hours, minutes, seconds };
     }
 
-    updateDigitalDisplay(now, timeRemaining) {
+    updateDigitalDisplay(wallNow, timeRemaining) {
         // Calculate elapsed time this year
-        const elapsedMs = now - this.yearStart;
+        const elapsedMs = wallNow - this.yearStart;
         
         const elapsedDays = Math.floor(elapsedMs / (1000 * 60 * 60 * 24));
         const elapsedHours = Math.floor(elapsedMs / (1000 * 60 * 60)) % 24;
@@ -389,8 +397,8 @@ class DotMatrixTimer {
                     dot.classList.add('active');
                     dot.classList.remove('inactive');
                 } else if (i === currentMonth) {
-                    // Current month - show elapsed days
-                    if (index < currentDay) {
+                    // Current month - show completed days, so today is not lit yet
+                    if (index < currentDay - 1) {
                         dot.classList.add('active');
                         dot.classList.remove('inactive');
                     } else {
@@ -525,13 +533,15 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (e.key === 'ArrowLeft') {
             // Previous color
             e.preventDefault();
-            const prevTheme = (this.currentTheme - 1 + this.neonColors.length) % this.neonColors.length;
-            this.applyTheme(prevTheme);
+            const timer = window.timer;
+            const prevTheme = (timer.currentTheme - 1 + timer.neonColors.length) % timer.neonColors.length;
+            timer.applyTheme(prevTheme);
         } else if (e.key === 'ArrowRight') {
             // Next color
             e.preventDefault();
-            const nextTheme = (this.currentTheme + 1) % this.neonColors.length;
-            this.applyTheme(nextTheme);
+            const timer = window.timer;
+            const nextTheme = (timer.currentTheme + 1) % timer.neonColors.length;
+            timer.applyTheme(nextTheme);
         } else if (e.key === 'Escape') {
             // Close color picker
             const picker = document.getElementById('colorPicker');
