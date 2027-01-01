@@ -1,15 +1,16 @@
 # Dot Matrix Timer
 
-A visual countdown timer that displays the remaining time in 2026 using an interactive dot matrix display.
+A visual countdown timer that displays the remaining time in the current year using an interactive dot matrix display.
 
 ## Features
 
 - **Real-time Updates**: Shows elapsed time and year progress percentages
 - **Visual Matrix Display**: Four different time scales represented by dot grids
-- **Dual Progress Counters**: Displays both percentage completed and remaining of 2026
-- **Elapsed Timer**: Shows total time elapsed since January 1, 2026
+- **Dual Progress Counters**: Displays both percentage completed and remaining of the year
+- **Elapsed Timer**: Shows total time elapsed since January 1
 - **Remaining Timer**: Shows time remaining in current time periods
 - **Interactive Elements**: Click dots for animations, double-click for fullscreen
+- **Automatic Year**: Follows your device's clock and rolls over at midnight on New Year's, leap years included
 - **Responsive Design**: Works on desktop and mobile devices
 - **Dark Theme**: Easy on the eyes with green and orange accent colors
 
@@ -17,7 +18,7 @@ A visual countdown timer that displays the remaining time in 2026 using an inter
 
 1. Open `index.html` in a modern web browser
 2. Watch the dots update in real-time as time passes
-3. **Top Timer (Orange)**: Shows elapsed time since January 1, 2026
+3. **Top Timer (Orange)**: Shows elapsed time since January 1
 4. **Bottom Timer (Green)**: Shows remaining time in current time periods
 5. **Spacebar**: Toggle minimal mode
 6. **Double-click**: Enter/exit fullscreen
@@ -26,7 +27,7 @@ A visual countdown timer that displays the remaining time in 2026 using an inter
 
 ## Matrix Layouts
 
-- **Days**: 365 dots in a 23×16 grid (days passed in 2026, lit dots = completed days)
+- **Days**: 365 dots (366 in leap years) in a 23×16 grid (days passed this year, lit dots = completed days)
 - **Hours**: 24 dots in a 6×4 grid (hours passed today, lit dots = completed hours)
 - **Minutes**: 60 dots in a 10×6 grid (minutes passed this hour, lit dots = completed minutes)
 - **Seconds**: 60 dots in a 10×6 grid (seconds passed this minute, lit dots = completed seconds)

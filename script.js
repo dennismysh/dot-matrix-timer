@@ -1,10 +1,7 @@
 class DotMatrixTimer {
     constructor() {
-        this.yearEnd = new Date('2026-12-31T23:59:59');
         this.intervalId = null;
         
-        // Month data for 2026 (not a leap year)
-        this.monthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
         this.monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 
                          'july', 'august', 'september', 'october', 'november', 'december'];
         
@@ -61,10 +58,27 @@ class DotMatrixTimer {
 
     init() {
         this.loadSavedTheme();
-        this.createMatrices();
-        this.updateTimer();
+        this.updateTimer(); // Also sets the year and builds the matrices
         this.startTimer();
         this.createColorPicker();
+    }
+
+    // Point the whole display at a year. Runs on load and again when the year rolls over.
+    setYear(year) {
+        this.year = year;
+        this.yearStart = new Date(year, 0, 1);
+        this.yearEnd = new Date(year + 1, 0, 1);
+
+        // Day 0 of the next month is the last day of this one, so leap years just work
+        this.monthDays = this.monthNames.map((_, i) => new Date(year, i + 1, 0).getDate());
+        this.daysInYear = this.monthDays.reduce((sum, days) => sum + days, 0);
+
+        document.title = `${year} Progress`;
+        document.querySelectorAll('[data-year]').forEach(el => {
+            el.textContent = year;
+        });
+
+        this.createMatrices();
     }
 
     loadSavedTheme() {
@@ -212,19 +226,6 @@ class DotMatrixTimer {
     }
 
     updateThemeContent(theme) {
-        // Update page title
-        document.title = `2026 Progress`;
-
-        // Update header text
-        const h1 = document.querySelector('h1');
-        if (h1) h1.textContent = `2026 Progress`;
-        
-        // Update progress labels
-        const progressLabel = document.querySelector('.progress-label');
-        const remainingLabel = document.querySelector('.remaining-label');
-        if (progressLabel) progressLabel.textContent = `of 2026 complete`;
-        if (remainingLabel) remainingLabel.textContent = `of 2026 remaining`;
-        
         // Update month container headers
         document.querySelectorAll('.month-container h3').forEach((h3, index) => {
             const monthName = this.monthNames[index];
@@ -237,8 +238,8 @@ class DotMatrixTimer {
     }
 
     createMatrices() {
-        // Create days matrix (365 days in 2026)
-        this.createMatrix('daysMatrix', 365, 23, 16);
+        // Create days matrix (365 or 366 days, both fit in 23x16)
+        this.createMatrix('daysMatrix', this.daysInYear, 23, 16);
         
         // Create months matrices
         this.createMonthMatrices();
@@ -266,7 +267,7 @@ class DotMatrixTimer {
             matrix.appendChild(dot);
         }
         
-        container.appendChild(matrix);
+        container.replaceChildren(matrix);
         return container;
     }
 
@@ -285,20 +286,23 @@ class DotMatrixTimer {
 
     updateTimer() {
         const now = new Date();
+        if (now.getFullYear() !== this.year) {
+            this.setYear(now.getFullYear());
+        }
+
         const timeRemaining = this.calculateTimeRemaining(now);
         
         // Update digital display
-        this.updateDigitalDisplay(timeRemaining);
+        this.updateDigitalDisplay(now, timeRemaining);
         
         // Calculate elapsed time for each unit
-        const yearStart = new Date('2026-01-01T00:00:00');
-        const daysPassed = Math.floor((now - yearStart) / (1000 * 60 * 60 * 24));
+        const daysPassed = Math.floor((now - this.yearStart) / (1000 * 60 * 60 * 24));
         const hoursPassed = now.getHours();
         const minutesPassed = now.getMinutes();
         const secondsPassed = now.getSeconds();
         
         // Update matrices (all showing elapsed time now)
-        this.updateMatrix('daysMatrix', daysPassed, 365);
+        this.updateMatrix('daysMatrix', daysPassed, this.daysInYear);
         
         // Update month matrices
         this.updateMonthMatrices(now);
@@ -323,11 +327,9 @@ class DotMatrixTimer {
         return { days, hours, minutes, seconds };
     }
 
-    updateDigitalDisplay(timeRemaining) {
-        // Calculate elapsed time in 2026
-        const yearStart = new Date('2026-01-01T00:00:00');
-        const now = new Date();
-        const elapsedMs = now - yearStart;
+    updateDigitalDisplay(now, timeRemaining) {
+        // Calculate elapsed time this year
+        const elapsedMs = now - this.yearStart;
         
         const elapsedDays = Math.floor(elapsedMs / (1000 * 60 * 60 * 24));
         const elapsedHours = Math.floor(elapsedMs / (1000 * 60 * 60)) % 24;
@@ -347,8 +349,7 @@ class DotMatrixTimer {
         document.getElementById('seconds').textContent = String(timeRemaining.seconds).padStart(2, '0');
         
         // Calculate and update year progress percentage
-        const yearEnd = new Date('2026-12-31T23:59:59');
-        const totalYearMs = yearEnd - yearStart;
+        const totalYearMs = this.yearEnd - this.yearStart;
         const yearProgress = Math.min((elapsedMs / totalYearMs) * 100, 100);
         const yearRemaining = Math.max(100 - yearProgress, 0);
         
@@ -458,7 +459,7 @@ class DotMatrixTimer {
                     <div class="font-swatch ${index === this.currentFont ? 'active' : ''}"
                          onclick="window.timer.applyFont(${index})"
                          title="${font.name}">
-                        <div class="font-preview" style="font-family: ${font.family}">2026</div>
+                        <div class="font-preview" style="font-family: ${font.family}">${this.year}</div>
                         <div class="font-name">${font.name}</div>
                     </div>
                 `).join('')}
