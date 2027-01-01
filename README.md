@@ -2,41 +2,37 @@
 
 A visual countdown timer that displays the remaining time in the current year using an interactive dot matrix display.
 
+## Views
+
+Switch with the buttons at the top. The page opens on Number the first time, then remembers your last view.
+
+- **Number**: The year's dots spell the full days left while progress fills in behind them. Tap the panel to switch between days left, days gone and percent. Minutes and seconds spell their own numbers below.
+- **Calendar**: One row of dots per month, with smaller dots for weekends. Slide a finger or the mouse along the dots to read any day. Hours, minutes and seconds sit below.
+- **Zoom**: One grid at a time. Tap a dot to open the month, day, hour or minute inside it, and tap a name in the trail to zoom back out.
+
+In every view, lit dots have passed and the pulsing dot is now.
+
 ## Features
 
-- **Real-time Updates**: Shows elapsed time and year progress percentages
-- **Visual Matrix Display**: Four different time scales represented by dot grids
-- **Dual Progress Counters**: Displays both percentage completed and remaining of the year
-- **Elapsed Timer**: Shows total time elapsed since January 1
-- **Remaining Timer**: Shows time remaining in current time periods
-- **Interactive Elements**: Click dots for animations, double-click for fullscreen
+- **Time left or gone**: Tap the countdown at the top right to flip it
+- **Themes and fonts**: Twelve neon themes and six fonts, remembered between visits
 - **Automatic Year**: Follows your device's clock and rolls over at midnight on New Year's, leap years included
-- **Responsive Design**: Works on desktop and mobile devices
-- **Dark Theme**: Easy on the eyes with green and orange accent colors
+- **Responsive Design**: Each view fits on one phone screen
 
 ## How to Use
 
-1. Open `index.html` in a modern web browser
-2. Watch the dots update in real-time as time passes
-3. **Top Timer (Orange)**: Shows elapsed time since January 1
-4. **Bottom Timer (Green)**: Shows remaining time in current time periods
-5. **Spacebar**: Toggle minimal mode
-6. **Double-click**: Enter/exit fullscreen
-7. **Left/Right arrows**: Switch color theme
-8. **R key**: Reset animations
-9. **Click dots**: Trigger individual animations
+Open `index.html` in a modern web browser.
 
-## Matrix Layouts
-
-- **Days**: 365 dots (366 in leap years) in a 23×16 grid (days passed this year, lit dots = completed days)
-- **Hours**: 24 dots in a 6×4 grid (hours passed today, lit dots = completed hours)
-- **Minutes**: 60 dots in a 10×6 grid (minutes passed this hour, lit dots = completed minutes)
-- **Seconds**: 60 dots in a 10×6 grid (seconds passed this minute, lit dots = completed seconds)
+- **Left/Right arrows**: Switch color theme (or move between days when the calendar is focused)
+- **Spacebar**: Toggle minimal mode, which shows only the dots and clock
+- **Double-click** an empty area: Enter/exit fullscreen
+- **R key**: Reload
 
 ## Color Scheme
 
 - **Background**: Near-black (#0a0a0a)
-- **Active Dots**: Bright green (#00ff41) with glow effect
+- **Active Dots**: The theme color, bright green (#00ff41) by default
+- **Current Dot**: Orange (#ff7a3d), or a contrasting color in warm themes
 - **Inactive Dots**: Dark gray (#3d3d3d)
 - **Text**: White (#ffffff)
 
@@ -44,7 +40,7 @@ A visual countdown timer that displays the remaining time in the current year us
 
 Works in all modern browsers that support:
 - CSS Grid
-- CSS animations
+- CSS animations and `color-mix()`
 - ES6 JavaScript
 - Fullscreen API
 
@@ -55,5 +51,5 @@ dot-matrix-timer/
 ├── index.html      # Main HTML structure
 ├── style.css       # Styling and animations
 ├── script.js       # Timer logic and interactions
-└── vision.md       # Project vision and goals
+└── fonts/          # Pixel fonts
 ```

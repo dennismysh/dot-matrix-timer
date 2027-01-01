@@ -1,21 +1,65 @@
+// Dot fonts for the Number view: each glyph is its rows read left to right, 1 for a lit dot
+const DIGITS_5X7 = {
+    width: 5,
+    height: 7,
+    glyphs: {
+        0: '01110100011001110101110011000101110',
+        1: '00100011000010000100001000010001110',
+        2: '01110100010000100010001000100011111',
+        3: '11111000100010000010000011000101110',
+        4: '00010001100101010010111110001000010',
+        5: '11111100001111000001000011000101110',
+        6: '00110010001000011110100011000101110',
+        7: '11111000010001000100010000100001000',
+        8: '01110100011000101110100011000101110',
+        9: '01110100011000101111000010001001100',
+        '%': '11000110010001000100010001001100011'
+    }
+};
+const DIGITS_3X5 = {
+    width: 3,
+    height: 5,
+    glyphs: {
+        0: '111101101101111',
+        1: '010110010010111',
+        2: '111001111100111',
+        3: '111001111001111',
+        4: '101101111001001',
+        5: '111100111001111',
+        6: '111100111101111',
+        7: '111001001001001',
+        8: '111101111101111',
+        9: '111101111001111'
+    }
+};
+
 class DotMatrixTimer {
     constructor() {
         this.intervalId = null;
         
-        this.monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 
-                         'july', 'august', 'september', 'october', 'november', 'december'];
-        
+        this.monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+                           'July', 'August', 'September', 'October', 'November', 'December'];
+        this.weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        // Views: number (digits drawn in dots), calendar (whole year), zoom (one scale at a time)
+        this.views = ['number', 'calendar', 'zoom'];
+        this.view = 'number';
+        this.showElapsed = false; // The countdown line flips between time left and time gone
+        this.pickedDay = null;    // Calendar day under the finger, as an index into the year
+        this.zoomPath = [];       // Opened spans, outermost first: month, day, hour, minute
+        this.numberMode = 0;      // 0 days left, 1 days gone, 2 percent
+
         // Neon color themes
         this.neonColors = [
-            { name: 'Electric Blue', bg: '#001eff', glow: '#00aaff', accent: '#0066ff' },
-            { name: 'Gradient Pulse', bg: '#d946ef', glow: '#e879f9', accent: '#22d3ee', gradient: true },
+            { name: 'Electric Blue', bg: '#001eff', glow: '#00aaff', accent: '#0066ff', onLit: '#ffffff' },
+            { name: 'Gradient Pulse', bg: '#d946ef', glow: '#e879f9', accent: '#22d3ee', gradient: true, now: '#ffffff' },
             { name: 'Nebula', bg: '#ff2d8a', glow: '#ff66b8', accent: '#9945ff' },
             { name: 'Electric Purple', bg: '#bf00ff', glow: '#ff66ff', accent: '#9933ff' },
             { name: 'Cyan', bg: '#00ffff', glow: '#66ffff', accent: '#00cccc' },
             { name: 'Magenta', bg: '#ff00ff', glow: '#ff66ff', accent: '#ff00cc' },
-            { name: 'Yellow', bg: '#ffff00', glow: '#ffff66', accent: '#cccc00' },
-            { name: 'Orange', bg: '#ff9900', glow: '#ffcc00', accent: '#ff6600' },
-            { name: 'Red', bg: '#ff0000', glow: '#ff3333', accent: '#cc0000' },
+            { name: 'Yellow', bg: '#ffff00', glow: '#ffff66', accent: '#cccc00', now: '#22d3ee' },
+            { name: 'Orange', bg: '#ff9900', glow: '#ffcc00', accent: '#ff6600', now: '#22d3ee' },
+            { name: 'Red', bg: '#ff0000', glow: '#ff3333', accent: '#cc0000', now: '#22d3ee' },
             { name: 'White', bg: '#ffffff', glow: '#ffffff', accent: '#cccccc' },
             { name: 'Ice Blue', bg: '#00ccff', glow: '#66ffff', accent: '#0099ff' },
             { name: 'Neon Green', bg: '#00ff41', glow: '#66ff66', accent: '#00cc33' } // Current
@@ -58,7 +102,10 @@ class DotMatrixTimer {
 
     init() {
         this.loadSavedTheme();
-        this.updateTimer(); // Also sets the year and builds the matrices
+        this.buildClockDots();
+        this.bindViews();
+        this.updateTimer(); // Also sets the year and builds the year's dots
+        this.setView(localStorage.getItem('timerView'));
         this.startTimer();
         this.createColorPicker();
     }
@@ -74,11 +121,10 @@ class DotMatrixTimer {
         this.daysInYear = this.monthDays.reduce((sum, days) => sum + days, 0);
 
         document.title = `${year} Progress`;
-        document.querySelectorAll('[data-year]').forEach(el => {
-            el.textContent = year;
-        });
-
-        this.createMatrices();
+        this.pickedDay = null;
+        this.buildCalendar();
+        this.buildDots('numberMatrix', this.daysInYear);
+        this.openZoom([]);
     }
 
     // Local wall-clock time as if it were UTC, where every day is exactly 24 hours.
@@ -203,13 +249,13 @@ class DotMatrixTimer {
         document.documentElement.style.setProperty('--neon-glow', theme.glow);
         document.documentElement.style.setProperty('--neon-accent', theme.accent);
         document.documentElement.style.setProperty('--neon-text', '#ffffff');
+        // The "now" dot must stand out from the theme, and labels must read on lit dots
+        document.documentElement.style.setProperty('--now', theme.now || '#ff7a3d');
+        document.documentElement.style.setProperty('--on-lit', theme.onLit || '#0a0a0a');
 
         if (theme.gradient) {
             this.startGradientPulse();
         }
-
-        // Update dynamic text content
-        this.updateThemeContent(theme);
 
         this.currentTheme = themeIndex;
         localStorage.setItem('timerTheme', themeIndex);
@@ -232,187 +278,364 @@ class DotMatrixTimer {
         }
     }
 
-    updateThemeContent(theme) {
-        // Update month container headers
-        document.querySelectorAll('.month-container h3').forEach((h3, index) => {
-            const monthName = this.monthNames[index];
-            if (monthName) {
-                // Capitalize first letter
-                const displayName = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-                h3.textContent = displayName;
-            }
+    // ---- Dots ----
+
+    buildDots(containerId, count) {
+        document.getElementById(containerId).innerHTML = '<i class="dot"></i>'.repeat(count);
+    }
+
+    // Light a dot whose span [start, end) has passed, and mark the one in progress
+    markDot(dot, start, end, now) {
+        dot.classList.toggle('lit', end <= now);
+        dot.classList.toggle('now', start <= now && now < end);
+    }
+
+    // Hours, minutes and seconds never change size, so these are built once
+    buildClockDots() {
+        document.getElementById('clockRows').innerHTML =
+            [['Hours', 24, 24], ['Minutes', 60, 30], ['Seconds', 60, 30]].map(([label, count, cols]) => `
+                <div class="clock-row">
+                    <span>${label}</span>
+                    <div style="grid-template-columns: repeat(${cols}, minmax(0, 1fr))">${'<i class="dot"></i>'.repeat(count)}</div>
+                    <b></b>
+                </div>`).join('');
+        this.buildDots('numberHours', 24);
+        this.buildDots('numberMinutes', 60);
+        this.buildDots('numberSeconds', 60);
+    }
+
+    // ---- Switching views ----
+
+    bindViews() {
+        document.querySelector('.view-tabs').addEventListener('click', (e) => {
+            if (e.target.dataset.view) this.setView(e.target.dataset.view);
         });
+        document.getElementById('countdown').addEventListener('click', () => {
+            this.showElapsed = !this.showElapsed;
+            this.updateTimer();
+        });
+        document.getElementById('numberMatrix').addEventListener('click', () => {
+            this.numberMode = (this.numberMode + 1) % 3;
+            this.updateTimer();
+        });
+        this.bindCalendar();
+        this.bindZoom();
     }
 
-    createMatrices() {
-        // Create days matrix (365 or 366 days, both fit in 23x16)
-        this.createMatrix('daysMatrix', this.daysInYear, 23, 16);
-        
-        // Create months matrices
-        this.createMonthMatrices();
-        
-        // Create hours matrix (24 hours)
-        this.createMatrix('hoursMatrix', 24, 6, 4);
-        
-        // Create minutes matrix (60 minutes)
-        this.createMatrix('minutesMatrix', 60, 10, 6);
-        
-        // Create seconds matrix (60 seconds)
-        this.createMatrix('secondsMatrix', 60, 10, 6);
-    }
-
-    createMatrix(containerId, totalDots, cols, rows) {
-        const container = document.getElementById(containerId);
-        const matrix = document.createElement('div');
-        matrix.className = 'matrix';
-        matrix.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-        
-        for (let i = 0; i < totalDots; i++) {
-            const dot = document.createElement('div');
-            dot.className = 'dot';
-            dot.dataset.index = i;
-            matrix.appendChild(dot);
-        }
-        
-        container.replaceChildren(matrix);
-        return container;
-    }
-
-    createMonthMatrices() {
-        for (let i = 0; i < 12; i++) {
-            const daysInMonth = this.monthDays[i];
-            const monthName = this.monthNames[i];
-            
-            // Calculate optimal grid dimensions for month
-            const cols = Math.ceil(Math.sqrt(daysInMonth));
-            const rows = Math.ceil(daysInMonth / cols);
-            
-            this.createMatrix(`${monthName}Matrix`, daysInMonth, cols, rows);
-        }
+    setView(view) {
+        this.view = this.views.includes(view) ? view : 'number';
+        localStorage.setItem('timerView', this.view);
+        this.views.forEach(name => {
+            document.getElementById(`${name}View`).hidden = name !== this.view;
+        });
+        document.querySelectorAll('.view-tabs button').forEach(button => {
+            button.setAttribute('aria-pressed', button.dataset.view === this.view);
+        });
+        this.updateTimer();
     }
 
     updateTimer() {
-        const now = new Date();
-        if (now.getFullYear() !== this.year) {
-            this.setYear(now.getFullYear());
+        const date = new Date();
+        if (date.getFullYear() !== this.year) {
+            this.setYear(date.getFullYear());
         }
 
-        const wallNow = this.wallClockMs(now);
-        const timeRemaining = this.calculateTimeRemaining(wallNow);
-        
-        // Update digital display
-        this.updateDigitalDisplay(wallNow, timeRemaining);
-        
-        // Calculate elapsed time for each unit
-        const daysPassed = Math.floor((wallNow - this.yearStart) / (1000 * 60 * 60 * 24));
-        const hoursPassed = now.getHours();
-        const minutesPassed = now.getMinutes();
-        const secondsPassed = now.getSeconds();
-        
-        // Update matrices (all showing elapsed time now)
-        this.updateMatrix('daysMatrix', daysPassed, this.daysInYear);
-        
-        // Update month matrices
-        this.updateMonthMatrices(now);
-        
-        this.updateMatrix('hoursMatrix', hoursPassed, 24);
-        this.updateMatrix('minutesMatrix', minutesPassed, 60);
-        this.updateMatrix('secondsMatrix', secondsPassed, 60);
+        const now = this.wallClockMs(date);
+        if (this.view === 'calendar') this.updateCalendar(now);
+        else if (this.view === 'zoom') this.updateZoom(now);
+        else this.updateNumber(now);
     }
 
-    calculateTimeRemaining(wallNow) {
-        const diff = this.yearEnd - wallNow;
-        
-        if (diff <= 0) {
-            return { days: 0, hours: 0, minutes: 0, seconds: 0 };
-        }
-        
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-        
-        return { days, hours, minutes, seconds };
+    updateSummary(title, caption, countdown) {
+        document.getElementById('summaryTitle').textContent = title;
+        document.getElementById('summaryCaption').textContent = caption;
+        document.getElementById('countdown').textContent = countdown;
     }
 
-    updateDigitalDisplay(wallNow, timeRemaining) {
-        // Calculate elapsed time this year
-        const elapsedMs = wallNow - this.yearStart;
-        
-        const elapsedDays = Math.floor(elapsedMs / (1000 * 60 * 60 * 24));
-        const elapsedHours = Math.floor(elapsedMs / (1000 * 60 * 60)) % 24;
-        const elapsedMinutes = Math.floor(elapsedMs / (1000 * 60)) % 60;
-        const elapsedSeconds = Math.floor(elapsedMs / 1000) % 60;
-        
-        // Update elapsed timer display (first one)
-        document.getElementById('elapsedDays').textContent = String(elapsedDays).padStart(3, '0');
-        document.getElementById('elapsedHours').textContent = String(elapsedHours).padStart(2, '0');
-        document.getElementById('elapsedMinutes').textContent = String(elapsedMinutes).padStart(2, '0');
-        document.getElementById('elapsedSeconds').textContent = String(elapsedSeconds).padStart(2, '0');
-        
-        // Update remaining time display (second one)
-        document.getElementById('days').textContent = String(timeRemaining.days).padStart(3, '0');
-        document.getElementById('hours').textContent = String(timeRemaining.hours).padStart(2, '0');
-        document.getElementById('minutes').textContent = String(timeRemaining.minutes).padStart(2, '0');
-        document.getElementById('seconds').textContent = String(timeRemaining.seconds).padStart(2, '0');
-        
-        // Calculate and update year progress percentage
-        const totalYearMs = this.yearEnd - this.yearStart;
-        const yearProgress = Math.min((elapsedMs / totalYearMs) * 100, 100);
-        const yearRemaining = Math.max(100 - yearProgress, 0);
-        
-        document.querySelector('.progress-value').textContent = yearProgress.toFixed(1) + '%';
-        document.querySelector('.remaining-value').textContent = yearRemaining.toFixed(1) + '%';
+    yearPercent(now) {
+        return (now - this.yearStart) / (this.yearEnd - this.yearStart) * 100;
     }
 
-    updateMatrix(containerId, activeCount, totalDots) {
-        const container = document.getElementById(containerId);
-        const dots = container.querySelectorAll('.dot');
-        
-        dots.forEach((dot, index) => {
-            if (index < activeCount) {
-                dot.classList.add('active');
-                dot.classList.remove('inactive');
-            } else {
-                dot.classList.remove('active');
-                dot.classList.add('inactive');
+    // Time left in the year, or time gone once the line has been tapped
+    yearCountdown(now) {
+        // Count whole seconds from the start, so that left and gone always add up to the year
+        const gone = Math.floor((now - this.yearStart) / 1000);
+        const total = (this.yearEnd - this.yearStart) / 1000;
+        const seconds = this.showElapsed ? gone : total - gone;
+        const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+            .map(n => this.pad(n)).join(':');
+        return `${Math.floor(seconds / 86400)}d ${clock} ${this.showElapsed ? 'gone' : 'left'}`;
+    }
+
+    pad(n) {
+        return String(n).padStart(2, '0');
+    }
+
+    plural(n, unit) {
+        return `${n} ${unit}${n === 1 ? '' : 's'}`;
+    }
+
+    // ---- Calendar: one row of dots per month ----
+
+    buildCalendar() {
+        const grid = document.getElementById('calendarMatrix');
+        grid.replaceChildren();
+        this.dayDots = [];
+
+        this.monthDays.forEach((days, month) => {
+            const label = document.createElement('span');
+            label.textContent = this.monthNames[month].slice(0, 3);
+            grid.append(label);
+
+            for (let day = 1; day <= 31; day++) {
+                const dot = document.createElement('i'); // Stays an empty cell past the month's end
+                if (day <= days) {
+                    const weekday = new Date(Date.UTC(this.year, month, day)).getUTCDay();
+                    dot.className = weekday % 6 === 0 ? 'dot weekend' : 'dot';
+                    this.dayDots.push(dot);
+                }
+                grid.append(dot);
             }
         });
     }
 
-    updateMonthMatrices(now) {
-        const currentMonth = now.getMonth(); // 0-11
-        const currentDay = now.getDate(); // 1-31
-        
-        for (let i = 0; i < 12; i++) {
-            const matrixId = `${this.monthNames[i]}Matrix`;
-            const container = document.getElementById(matrixId);
-            if (!container) continue;
-            
-            const dots = container.querySelectorAll('.dot');
-            
-            dots.forEach((dot, index) => {
-                if (i < currentMonth) {
-                    // Month is fully passed
-                    dot.classList.add('active');
-                    dot.classList.remove('inactive');
-                } else if (i === currentMonth) {
-                    // Current month - show completed days, so today is not lit yet
-                    if (index < currentDay - 1) {
-                        dot.classList.add('active');
-                        dot.classList.remove('inactive');
-                    } else {
-                        dot.classList.remove('active');
-                        dot.classList.add('inactive');
-                    }
-                } else {
-                    // Future month
-                    dot.classList.remove('active');
-                    dot.classList.add('inactive');
+    bindCalendar() {
+        const grid = document.getElementById('calendarMatrix');
+
+        // Dots are too small to tap one by one, so read the nearest one to the finger
+        const pickNearest = (e) => {
+            let nearest = null;
+            let best = 30;
+            this.dayDots.forEach((dot, index) => {
+                const box = dot.getBoundingClientRect();
+                const distance = Math.hypot(box.x + box.width / 2 - e.clientX, box.y + box.height / 2 - e.clientY);
+                if (distance < best) {
+                    best = distance;
+                    nearest = index;
                 }
             });
-        }
+            if (nearest !== null && nearest !== this.pickedDay) {
+                this.pickedDay = nearest;
+                this.updateTimer();
+            }
+        };
+        const clear = () => {
+            this.pickedDay = null;
+            this.updateTimer();
+        };
+
+        grid.addEventListener('pointerdown', pickNearest);
+        grid.addEventListener('pointermove', pickNearest);
+        grid.addEventListener('pointerleave', (e) => {
+            if (e.pointerType === 'mouse') clear();
+        });
+        // Tapping anywhere else returns to today
+        document.addEventListener('pointerdown', (e) => {
+            if (this.pickedDay !== null && !grid.contains(e.target)) clear();
+        });
+        grid.addEventListener('keydown', (e) => {
+            const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -30, ArrowDown: 30 }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            e.stopPropagation(); // Elsewhere, the arrows switch themes
+            const from = this.pickedDay ?? this.dayIndex(this.wallClockMs(new Date()));
+            this.pickedDay = Math.max(0, Math.min(this.daysInYear - 1, from + step));
+            this.updateTimer();
+        });
+        grid.addEventListener('blur', clear);
     }
+
+    dayIndex(now) {
+        return Math.floor((now - this.yearStart) / 86400000);
+    }
+
+    updateCalendar(now) {
+        const today = this.dayIndex(now);
+        const date = new Date(now);
+        this.updateSummary(`${this.yearPercent(now).toFixed(1)}%`, `of ${this.year} gone`, this.yearCountdown(now));
+
+        this.dayDots.forEach((dot, index) => {
+            this.markDot(dot, index, index + 1, today);
+            dot.classList.toggle('picked', index === this.pickedDay);
+        });
+        document.querySelectorAll('#calendarMatrix span').forEach((label, month) => {
+            label.classList.toggle('current', month === date.getUTCMonth());
+        });
+
+        const index = this.pickedDay ?? today;
+        const day = new Date(this.yearStart + index * 86400000);
+        const offset = index - today;
+        const when = offset === 0 ? 'today' : `${this.plural(Math.abs(offset), 'day')} ${offset < 0 ? 'ago' : 'away'}`;
+        const readout = `${this.weekdays[day.getUTCDay()]} ${day.getUTCDate()} ${this.monthNames[day.getUTCMonth()].slice(0, 3)} · day ${index + 1} · ${when}`;
+        const readoutEl = document.getElementById('dayReadout');
+        if (readoutEl.textContent !== readout) readoutEl.textContent = readout;
+
+        const values = [date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()];
+        document.querySelectorAll('.clock-row').forEach((row, i) => {
+            row.querySelectorAll('.dot').forEach((dot, n) => this.markDot(dot, n, n + 1, values[i]));
+            row.querySelector('b').textContent = this.pad(values[i]);
+        });
+    }
+
+    // ---- Zoom: every dot opens into a smaller grid ----
+
+    // The spans inside a span, as { start, end, name, label }. Depth 0 is the year.
+    zoomChildren(depth, span) {
+        if (depth === 0) {
+            return this.monthNames.map((name, month) => ({
+                start: Date.UTC(this.year, month, 1),
+                end: Date.UTC(this.year, month + 1, 1),
+                name,
+                label: name.slice(0, 3)
+            }));
+        }
+
+        const size = [0, 86400000, 3600000, 60000, 1000][depth];
+        const children = [];
+        for (let start = span.start; start < span.end; start += size) {
+            const date = new Date(start);
+            const [name, label] = [
+                null,
+                [`${this.weekdays[date.getUTCDay()]} ${date.getUTCDate()}`, date.getUTCDate()],
+                [`${this.pad(date.getUTCHours())}:00`, date.getUTCHours()],
+                [`${this.pad(date.getUTCHours())}:${this.pad(date.getUTCMinutes())}`, date.getUTCMinutes()],
+                [`Second ${date.getUTCSeconds()}`, date.getUTCSeconds()]
+            ][depth];
+            children.push({ start, end: start + size, name, label });
+        }
+        return children;
+    }
+
+    zoomSpan() {
+        return this.zoomPath[this.zoomPath.length - 1] ||
+            { start: this.yearStart, end: this.yearEnd, name: String(this.year) };
+    }
+
+    openZoom(path, animation = '', origin = '50% 50%') {
+        this.zoomPath = path;
+        const depth = path.length;
+        const span = this.zoomSpan();
+        const now = this.wallClockMs(new Date());
+        // A grid opened on the present keeps following it
+        this.zoomFollows = span.start <= now && now < span.end;
+        this.zoomSpans = this.zoomChildren(depth, span);
+
+        const grid = document.getElementById('zoomMatrix');
+        grid.style.gridTemplateColumns = `repeat(${[4, 7, 6, 10, 10][depth]}, minmax(0, 1fr))`;
+        // Line days up under their weekdays, weeks starting on Monday
+        const blanks = depth === 1 ? (new Date(span.start).getUTCDay() + 6) % 7 : 0;
+        grid.innerHTML = '<i></i>'.repeat(blanks) + this.zoomSpans.map((child, index) =>
+            `<button class="dot" data-index="${index}" aria-label="${child.name}"${depth === 4 ? ' disabled' : ''}>${child.label}</button>`
+        ).join('');
+
+        // Restart the animation from the tapped dot
+        grid.style.transformOrigin = origin;
+        grid.classList.remove('zoom-in', 'zoom-out');
+        void grid.offsetWidth;
+        if (animation) grid.classList.add(animation);
+
+        document.getElementById('zoomTrail').innerHTML = [String(this.year), ...path.map(step => step.name)]
+            .map((name, index) => `<button data-depth="${index}"${index === depth ? ' aria-current="true"' : ''}>${name}</button>`)
+            .join('');
+    }
+
+    bindZoom() {
+        const grid = document.getElementById('zoomMatrix');
+        grid.addEventListener('click', (e) => {
+            const dot = e.target.closest('button');
+            if (!dot) return;
+            const box = dot.getBoundingClientRect();
+            const area = grid.getBoundingClientRect();
+            const origin = `${box.x + box.width / 2 - area.x}px ${box.y + box.height / 2 - area.y}px`;
+            this.openZoom([...this.zoomPath, this.zoomSpans[dot.dataset.index]], 'zoom-in', origin);
+            this.updateTimer();
+        });
+        document.getElementById('zoomTrail').addEventListener('click', (e) => {
+            const step = e.target.closest('button');
+            if (!step || Number(step.dataset.depth) >= this.zoomPath.length) return;
+            this.openZoom(this.zoomPath.slice(0, Number(step.dataset.depth)), 'zoom-out');
+            this.updateTimer();
+        });
+    }
+
+    updateZoom(now) {
+        const depth = this.zoomPath.length;
+        if (this.zoomFollows && now >= this.zoomSpan().end) {
+            const path = [];
+            let span = null;
+            for (let level = 0; level < depth; level++) {
+                span = this.zoomChildren(level, span).find(child => child.start <= now && now < child.end);
+                path.push(span);
+            }
+            this.openZoom(path);
+        }
+
+        const span = this.zoomSpan();
+        const unit = ['month', 'day', 'hour', 'minute', 'second'][depth];
+        const gone = Math.max(0, Math.min(1, (now - span.start) / (span.end - span.start)));
+        const passed = this.zoomSpans.filter(child => child.end <= now).length;
+        const ahead = this.zoomSpans.filter(child => child.start > now).length;
+        this.updateSummary(
+            `${(gone * 100).toFixed(depth === 0 ? 1 : 0)}%`,
+            `of ${span.name} gone`,
+            this.showElapsed ? `${this.plural(passed, `full ${unit}`)} gone` : `${this.plural(ahead, `full ${unit}`)} left`
+        );
+
+        document.querySelectorAll('#zoomMatrix .dot').forEach((dot, index) => {
+            this.markDot(dot, this.zoomSpans[index].start, this.zoomSpans[index].end, now);
+        });
+        document.getElementById('zoomHint').textContent =
+            depth < 4 ? `Tap a dot to open that ${unit}` : 'Tap a name above to zoom back out';
+    }
+
+    // ---- Number: the dots spell the digits ----
+
+    // Indexes of the dots that draw the text, centered in a cols x rows grid
+    spell(text, font, cols, rows) {
+        const { width, height, glyphs } = font;
+        const left = Math.floor((cols - (text.length * (width + 1) - 1)) / 2);
+        const top = Math.floor((rows - height) / 2);
+        const indexes = new Set();
+        [...text].forEach((char, position) => {
+            [...glyphs[char]].forEach((bit, i) => {
+                if (bit === '1') {
+                    indexes.add((top + Math.floor(i / width)) * cols + left + position * (width + 1) + i % width);
+                }
+            });
+        });
+        return indexes;
+    }
+
+    drawNumber(containerId, value, digits = new Set()) {
+        [...document.getElementById(containerId).children].forEach((dot, index) => {
+            dot.classList.toggle('digit', digits.has(index));
+            this.markDot(dot, index, index + 1, value);
+        });
+    }
+
+    updateNumber(now) {
+        const date = new Date(now);
+        const today = this.dayIndex(now);
+        // Floored like the countdown, so the two always agree
+        const left = Math.floor((this.yearEnd - Math.floor(now / 1000) * 1000) / 86400000);
+        const [text, caption] = [
+            [String(left), `full ${left === 1 ? 'day' : 'days'} left in ${this.year}`],
+            [String(today), `full ${today === 1 ? 'day' : 'days'} gone in ${this.year}`],
+            [`${Math.floor(this.yearPercent(now))}%`, `of ${this.year} gone`]
+        ][this.numberMode];
+
+        this.updateSummary(String(this.year), this.showElapsed ? 'time gone' : 'time left', this.yearCountdown(now).replace(/ \w+$/, ''));
+        this.drawNumber('numberMatrix', today, this.spell(text, DIGITS_5X7, 23, 16));
+        document.getElementById('numberMatrix').setAttribute('aria-label', `${text} ${caption}. Change the number shown.`);
+        document.getElementById('numberCaption').textContent = caption;
+
+        const [hours, minutes, seconds] = [date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()];
+        this.drawNumber('numberHours', hours);
+        document.getElementById('hoursCaption').textContent = `${this.plural(hours, 'hour')} into the day`;
+        this.drawNumber('numberMinutes', minutes, this.spell(this.pad(minutes), DIGITS_3X5, 12, 5));
+        this.drawNumber('numberSeconds', seconds, this.spell(this.pad(seconds), DIGITS_3X5, 12, 5));
+    }
+
 
     createColorPicker() {
         const header = document.querySelector('header');
@@ -422,6 +645,7 @@ class DotMatrixTimer {
         colorPickerBtn.className = 'color-picker-btn';
         colorPickerBtn.innerHTML = '🎨';
         colorPickerBtn.title = 'Choose Color Theme';
+        colorPickerBtn.setAttribute('aria-label', 'Choose color theme and font');
         colorPickerBtn.onclick = () => this.toggleColorPicker();
         
         header.appendChild(colorPickerBtn);
@@ -499,32 +723,10 @@ class DotMatrixTimer {
 document.addEventListener('DOMContentLoaded', () => {
     window.timer = new DotMatrixTimer();
     
-    // Add click interaction to individual dots
-    document.addEventListener('click', (e) => {
-        if (e.target.classList.contains('dot')) {
-            e.target.style.transform = 'scale(1.5)';
-            setTimeout(() => {
-                e.target.style.transform = '';
-            }, 300);
-        }
-    });
-    
-    // Add hover effects
-    document.addEventListener('mouseover', (e) => {
-        if (e.target.classList.contains('dot')) {
-            e.target.style.transform = 'scale(1.2)';
-        }
-    });
-    
-    document.addEventListener('mouseout', (e) => {
-        if (e.target.classList.contains('dot')) {
-            e.target.style.transform = '';
-        }
-    });
-    
     // Add keyboard controls
     document.addEventListener('keydown', (e) => {
         if (e.key === ' ') {
+            if (e.target.closest('button')) return; // Space presses a focused button
             e.preventDefault();
             document.body.classList.toggle('minimal-mode');
         } else if (e.key === 'r' || e.key === 'R') {
@@ -550,20 +752,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     
     // Add fullscreen toggle
-    document.addEventListener('dblclick', () => {
+    document.addEventListener('dblclick', (e) => {
+        // Quick taps on dots and buttons are not a request for fullscreen
+        if (e.target.closest('button, #calendarMatrix, #colorPicker')) return;
         if (!document.fullscreenElement) {
             document.documentElement.requestFullscreen();
         } else {
             document.exitFullscreen();
         }
     });
-});
-
-// Add visibility change handling to save resources
-document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-        console.log('Page hidden - timer continues in background');
-    } else {
-        console.log('Page visible - timer resumed');
-    }
 });
